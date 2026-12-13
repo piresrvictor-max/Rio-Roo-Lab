@@ -133,8 +133,13 @@
       if (b.kind === 'final') return `Your game is final. You're at ${pct(b.pct)} — it's up to the other games now.`;
       if (b.kind === 'win') {
         if (b.ifWin >= 0.995 && b.ifLoss >= 0.995) return `You're in no matter what happens against ${nm(b.opp)}. Relax.`;
-        if (b.ifWin >= 0.995) return `Beat ${nm(b.opp)} and you're in. That's it. (You have a ${pct(b.winPct)} chance to win.)`;
+        // A loss that (nearly) ends it gets said plainly.
+        const cooked = b.ifLoss != null && b.ifLoss < 0.05
+          ? (b.ifLoss === 0 ? ` Lose and you're cooked. Sorry bud.` : ` Lose and you're basically cooked (${pct(b.ifLoss)} chance). Sorry bud.`)
+          : null;
+        if (b.ifWin >= 0.995) return `Beat ${nm(b.opp)} and you're in. That's it. (You have a ${pct(b.winPct)} chance to win.)${cooked || ''}`;
         if (b.ifWin < 0.005) return `Honestly, it would take a miracle: even beating ${nm(b.opp)} leaves you under 1%.`;
+        if (cooked) return `Beat ${nm(b.opp)}: a win puts you at <b>${pct(b.ifWin)}</b>.${cooked}`;
         return `Beat ${nm(b.opp)}. A win puts you at <b>${pct(b.ifWin)}</b>; a loss drops you to <b>${pct(b.ifLoss)}</b>.`;
       }
       const pre = b.scenario === 'loss' ? 'If you lose, ' : b.scenario === 'win' ? 'Along with the win, ' : '';

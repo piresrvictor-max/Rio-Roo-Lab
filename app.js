@@ -76,7 +76,7 @@
     // ---- standings
     const rows = [];
     const inIds = order.slice(0, league.playoffTeams);
-    const outIds = order.slice(league.playoffTeams).sort((a, b) => row[b].playoffPct - row[a].playoffPct || V(row[b]).pf - V(row[a]).pf);
+    const outIds = order.slice(league.playoffTeams).sort((a, b) => (a === lastId) - (b === lastId) || row[b].playoffPct - row[a].playoffPct || V(row[b]).pf - V(row[a]).pf);
     [...inIds, ...outIds].forEach((id, i) => {
       const r = row[id], t = team[id], g = gameOf(id), v = V(r);
       if (i === recordSeeds) rows.push(`<tr class="cut"><td colspan="7"><div class="cutline">Seed ${recordSeeds + 1} · most points for among everyone below</div></td></tr>`);

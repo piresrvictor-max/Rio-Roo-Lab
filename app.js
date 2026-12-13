@@ -138,7 +138,11 @@
         return `Beat ${nm(b.opp)}. A win puts you at <b>${pct(b.ifWin)}</b>; a loss drops you to <b>${pct(b.ifLoss)}</b>.`;
       }
       const pre = b.scenario === 'loss' ? 'If you lose, ' : b.scenario === 'win' ? 'Along with the win, ' : '';
-      if (b.kind === 'points') return `${pre}${pre ? 's' : 'S'}core about <b>${b.target}+ points</b> this week to stay in the points race (you have ${f1(b.live)}, ESPN projects ${f1(b.proj)}).`;
+      if (b.kind === 'points') {
+        const riv = (b.rivals || []).map((x) => `${nm(x.id)} (${fPF(x.pf)} PF)`);
+        const rivText = riv.length ? ` Teams to keep pace with or outscore: ${riv.length > 1 ? riv.slice(0, -1).join(', ') + ' and ' + riv[riv.length - 1] : riv[0]}.` : '';
+        return `${pre}${pre ? 's' : 'S'}core about <b>${b.target}+ points</b> this week to stay in the points race (you have ${f1(b.live)}, ESPN projects ${f1(b.proj)}).${rivText}`;
+      }
       if (b.kind === 'root') return `${pre}${pre ? 'r' : 'R'}oot for ${nm(b.rootFor)} to beat ${nm(b.against)} — that's <b>${pct(b.good)}</b> for you instead of ${pct(b.bad)}.`;
       return '';
     };

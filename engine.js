@@ -221,8 +221,10 @@ export function computeRace(p) {
   const lastCount = new Array(n).fill(0), lastIfWin = new Array(n).fill(0), lastIfLoss = new Array(n).fill(0);
   const W = new Array(n), PF = new Array(n), won = new Array(n);
   // Per-sim record for the "what do I need?" helper.
+  const recordSeedsN = Math.min(RULES.recordSeeds, P);
   const G = games.length;
   const simScore = new Float32Array(N * n), simIn = new Uint8Array(N * n), simHomeWin = new Uint8Array(N * G);
+  const simW = new Float32Array(N * n), simPtsSeed = new Int8Array(N).fill(-1), simLastRec = new Int8Array(N).fill(-1);
 
   for (let s = 0; s < N; s++) {
     for (let i = 0; i < n; i++) { W[i] = baseW[i]; PF[i] = basePF[i]; won[i] = null; }
@@ -253,6 +255,11 @@ export function computeRace(p) {
     // Dancing Karate Kid: last place still makes the playoffs (via the points seed).
     if (inSet.has(li)) dkkCount[li]++;
     for (const i of inSet) simIn[s * n + i] = 1;
+    for (let i = 0; i < n; i++) simW[s * n + i] = W[i];
+    for (const t of seeded) {
+      if (t.via === 'points') simPtsSeed[s] = idx[t.id];
+      if (t.seed === recordSeedsN) simLastRec[s] = idx[t.id];
+    }
     for (let i = 0; i < n; i++) {
       if (won[i] === true) { winCount[i]++; if (inSet.has(i)) inIfWin[i]++; }
       else if (won[i] === false) { lossCount[i]++; if (inSet.has(i)) inIfLoss[i]++; }
@@ -353,7 +360,27 @@ export function computeRace(p) {
           const band = sc.filter((x) => x[0] >= t && x[0] < t + 10);
           if (band.length >= 30 && band.reduce((acc, x) => acc + x[1], 0) / band.length >= 0.5) { target = t; break; }
         }
-        if (target != null) list.push({ kind: 'points', target, live: side.live, proj: side.proj, scenario });
+        if (target != null) {
+          // Who takes the spot when they miss: the points-seed team, or a same-record team
+          // that beats them on points for to the last record seed.
+          const tally = new Map(); let misses = 0;
+          for (const k of cond) {
+            if (simIn[k * n + i]) continue;
+            misses++;
+            const ps = simPtsSeed[k], lr = simLastRec[k];
+            if (ps >= 0 && ps !== i) tally.set(ps, (tally.get(ps) || 0) + 1);
+            if (lr >= 0 && lr !== i && simW[k * n + lr] === simW[k * n + i]) tally.set(lr, (tally.get(lr) || 0) + 1);
+          }
+          // Only rivals they can realistically catch: they finish ahead on points for in 5%+ of these outcomes.
+          const catchable = (j) => {
+            let ahead = 0;
+            for (const k of cond) if (basePF[i] + simScore[k * n + i] > basePF[j] + simScore[k * n + j]) ahead++;
+            return ahead / cond.length >= 0.05;
+          };
+          const rivals = [...tally.entries()].filter(([j, c]) => misses && c / misses >= 0.1 && catchable(j))
+            .sort((x, y) => y[1] - x[1]).slice(0, 3).map(([j]) => ({ id: teams[j].id, pf: round2(nowPF[j]) }));
+          list.push({ kind: 'points', target, live: side.live, proj: side.proj, scenario, rivals });
+        }
       }
     }
     // 3. The other game that swings their odds the most (in the same scenario).

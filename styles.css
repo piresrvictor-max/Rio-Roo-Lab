@@ -237,3 +237,39 @@ table.std { width: 100%; border-collapse: collapse; }
 .kz-left .kz-team { font-size: 32px; }
 .kz-odds { margin-top: 12px; font-size: 13.5px; color: var(--text-secondary); }
 .kz-odds b { color: var(--kz-ink); font-size: 20px; margin-right: 4px; }
+
+/* ---------- phone layout (kept last so it wins) ---------- */
+.mgrid { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.std .chip-m { display: none; }
+.cutline .short { display: none; }
+@media (max-width: 700px) {
+  .wrap { padding: 18px 12px 40px; }
+  h1 { font-size: 26px; }
+  .card { padding: 14px 12px 10px; }
+  .card .sub { font-size: 12.5px; }
+  .tabs { display: flex; width: 100%; }
+  .tabs button { flex: 1; text-align: center; padding: 9px 8px; }
+  .tabs button small { display: none; }
+
+  /* standings: status moves under the team name, no sideways scroll */
+  .std { font-size: 14px; }
+  .std .st { display: none; }
+  .std .chip-m { display: block; margin-top: 4px; }
+  .std .chip-m .chip { font-size: 10.5px; padding: 2px 7px; }
+  .std .team { font-size: 14px; line-height: 1.25; }
+  .std .seed { width: 18px; }
+  .std th { font-size: 10px; }
+  .cutline .full { display: none; }
+  .cutline .short { display: inline; }
+
+  /* points race: name and odds on one line, track full width below */
+  .race-row { grid-template-columns: 1fr auto; grid-template-areas: "nm odds" "track track"; row-gap: 2px; }
+  .race-row .nm { grid-area: nm; }
+  .race-row .odds { grid-area: odds; }
+  .race-row .track { grid-area: track; }
+  .axis { grid-template-columns: 1fr; }
+  .axis > span { display: none; }
+
+  .kz-cols span:last-child { display: none; }
+  .kz-team, .kz-left .kz-team { font-size: 26px; }
+}

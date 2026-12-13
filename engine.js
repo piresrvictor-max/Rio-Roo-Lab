@@ -295,18 +295,20 @@ export function computeRace(p) {
     };
   });
 
-  // Points race for the last seed: everyone not currently in the record seeds.
-  const recordIds = new Set(now.filter((t) => t.via === 'record').map((t) => t.id));
-  const pointsRace = table
-    .filter((r) => !recordIds.has(r.id))
-    .map((r) => {
-      const g = games.find((x) => x.home.teamId === r.id || x.away.teamId === r.id);
-      const side = g ? (g.home.teamId === r.id ? g.home : g.away) : null;
-      return { id: r.id, pf: r.nowPF, live: side?.live ?? 0, remaining: side?.remaining ?? 0, projPF: round2(r.pfBase + (side ? side.proj : 0)), pointsSpotPct: r.pointsSpotPct, playoffPct: r.playoffPct };
-    })
-    .sort((a, b) => b.pf - a.pf);
+  // Points race for the last seed: every team with its live and projected PF.
+  // The page filters to teams outside the record seeds for the view it shows.
+  const pointsRace = table.map((r) => {
+    const g = games.find((x) => x.home.teamId === r.id || x.away.teamId === r.id);
+    const side = g ? (g.home.teamId === r.id ? g.home : g.away) : null;
+    return { id: r.id, pf: r.nowPF, live: side?.live ?? 0, remaining: side?.remaining ?? 0, projPF: r.projPF, pointsSpotPct: r.pointsSpotPct, playoffPct: r.playoffPct };
+  });
+  const recordIds = (list) => list.filter((t) => t.via === 'record').map((t) => t.id);
 
-  return { byes, allFinal, isFinalWeek, raceLive, sims: N, table, pointsRace, standingsNow: now.map((t) => t.id), standingsProj: proj.map((t) => t.id) };
+  return {
+    byes, allFinal, isFinalWeek, raceLive, sims: N, table, pointsRace,
+    standingsNow: now.map((t) => t.id), standingsProj: proj.map((t) => t.id),
+    recordIdsNow: recordIds(now), recordIdsProj: recordIds(proj),
+  };
 }
 
 export function buildPayload(raw) {

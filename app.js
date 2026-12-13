@@ -1,7 +1,9 @@
 // Shiva League live dashboard - page renderer. Polls /api/league every 30s.
 (function () {
   const REFRESH_MS = 30000;
-  const state = { data: null, err: null, open: new Set(), lastOk: null };
+  const state = { data: null, err: null, open: new Set(), lastOk: null, mode: 'live' };
+  try { if (location.hash === '#projected' || localStorage.getItem('shiva-mode') === 'proj') state.mode = 'proj'; } catch (e) {}
+  if (location.hash === '#live') state.mode = 'live';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const f1 = (x) => (x == null ? '–' : Number(x).toFixed(1));
@@ -15,8 +17,14 @@
     return Math.round(x * 100) + '%';
   };
 
-  function chip(row, byes) {
+  function chip(row, isOut) {
     const bye = row.clinchedBye ? ' · bye' : '';
+    const proj = state.mode === 'proj';
+    if (row.status === 'in' || row.status === 'out') {
+      return isOut
+        ? `<span class="chip out">○ ${proj ? 'Projected out' : 'Out right now'}</span>`
+        : `<span class="chip in">● ${proj ? 'Projected in' : 'In right now'}</span>`;
+    }
     switch (row.status) {
       case 'clinched': return `<span class="chip clinched">✓ Clinched${bye}</span>`;
       case 'lock': return `<span class="chip lock">✓ Virtually in</span>`;
@@ -36,10 +44,17 @@
       return;
     }
     const { league, race } = d;
+    const proj = state.mode === 'proj';
     const team = Object.fromEntries(d.teams.map((t) => [t.id, t]));
     const row = Object.fromEntries(race.table.map((r) => [r.id, r]));
     const gameOf = (id) => d.matchups.find((m) => m.home?.teamId === id || m.away?.teamId === id);
-    const recordSeeds = race.table.filter((r) => r.nowVia === 'record').length;
+    // Mode-specific view of each team: seed, route in, PF and this week's score.
+    const V = (r) => proj
+      ? { seed: r.projSeed, via: r.projVia, pf: r.projPF }
+      : { seed: r.nowSeed, via: r.nowVia, pf: r.nowPF };
+    const order = proj ? race.standingsProj : race.standingsNow;
+    const recordIds = new Set(proj ? race.recordIdsProj : race.recordIdsNow);
+    const recordSeeds = recordIds.size;
 
     const updated = new Date(d.generatedAt);
     const header = `
@@ -51,62 +66,70 @@
         <div class="live"><span class="dot ${state.err ? 'stale' : ''}"></span>
           <span>${state.err ? 'Reconnecting… showing data from ' : 'Updated '}${updated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} · refreshes every 30s</span></div>
       </div>
-      ${state.err ? `<div class="banner">${esc(state.err)}</div>` : ''}`;
+      ${state.err ? `<div class="banner">${esc(state.err)}</div>` : ''}
+      <div class="tabs" role="tablist">
+        <button role="tab" data-mode="live" aria-selected="${!proj}" class="${!proj ? 'on' : ''}">Live scores<small>If every game ended right now</small></button>
+        <button role="tab" data-mode="proj" aria-selected="${proj}" class="${proj ? 'on' : ''}">Projected finals<small>If every team hits ESPN's live projection</small></button>
+      </div>`;
 
     // ---- standings
     const rows = [];
-    const inIds = race.standingsNow.slice(0, league.playoffTeams);
-    const outIds = race.standingsNow.slice(league.playoffTeams).sort((a, b) => row[b].playoffPct - row[a].playoffPct || row[b].nowPF - row[a].nowPF);
+    const inIds = order.slice(0, league.playoffTeams);
+    const outIds = order.slice(league.playoffTeams).sort((a, b) => row[b].playoffPct - row[a].playoffPct || V(row[b]).pf - V(row[a]).pf);
     [...inIds, ...outIds].forEach((id, i) => {
-      const r = row[id], t = team[id], g = gameOf(id);
+      const r = row[id], t = team[id], g = gameOf(id), v = V(r);
       if (i === recordSeeds) rows.push(`<tr class="cut"><td colspan="7"><div class="cutline">Seed ${recordSeeds + 1} · most points for among everyone below</div></td></tr>`);
       if (i === league.playoffTeams) rows.push(`<tr class="cut"><td colspan="7"><div class="cutline out">Out of the playoffs</div></td></tr>`);
       let wk = '<span class="wk">–</span>';
       if (g && g.home && g.away) {
         const me = g.home.teamId === id ? g.home : g.away, op = g.home.teamId === id ? g.away : g.home;
-        const cls = me.live > op.live ? 'lead' : me.live < op.live ? 'trail' : '';
-        wk = `<span class="wk num"><b class="${cls}">${f1(me.live)}</b>–${f1(op.live)} <span class="opp">vs ${esc(team[op.teamId].name)}${g.final ? ' · Final' : ''}</span></span>`;
+        const a = proj ? me.proj : me.live, b = proj ? op.proj : op.live;
+        const cls = a > b ? 'lead' : a < b ? 'trail' : '';
+        wk = `<span class="wk num"><b class="${cls}">${f1(a)}</b>–${f1(b)}${proj && !g.final ? ' <span class="opp">proj</span>' : ''} <span class="opp">vs ${esc(team[op.teamId].name)}${g.final ? ' · Final' : ''}</span></span>`;
       }
-      const isOut = r.nowSeed == null;
+      const isOut = v.seed == null;
       const ifs = r.ifWin != null && r.status !== 'clinched' && r.status !== 'eliminated'
         ? `<span class="ifs">W <b>${pct(r.ifWin)}</b> · L <b>${pct(r.ifLoss)}</b></span>` : '<span class="ifs">–</span>';
-      rows.push(`<tr class="${r.nowVia === 'points' ? 'pts' : ''} ${isOut ? 'outrow' : ''}">
-        <td class="seed num">${r.nowSeed ?? ''}</td>
-        <td class="team">${esc(t.name)}<small class="num">${r.record} · ${fPF(r.nowPF)} PF${r.nowVia === 'points' ? ' · points seed' : ''}</small></td>
+      rows.push(`<tr class="${v.via === 'points' ? 'pts' : ''} ${isOut ? 'outrow' : ''}">
+        <td class="seed num">${v.seed ?? ''}</td>
+        <td class="team">${esc(t.name)}<small class="num">${r.record} · ${fPF(v.pf)} PF${proj ? ' proj.' : ''}${v.via === 'points' ? ' · points seed' : ''}</small></td>
         <td class="hide-sm">${wk}</td>
         <td class="r"><div class="pct num"><div class="bar"><i style="width:${(r.playoffPct * 100).toFixed(1)}%"></i></div><b>${pct(r.playoffPct)}</b></div></td>
         <td class="r hide-sm">${ifs}</td>
-        <td class="r">${chip(r)}</td>
+        <td class="r">${chip(r, isOut)}</td>
       </tr>`);
     });
     const standings = `
       <section class="card">
-        <h2>Playoff picture if it ended right now</h2>
-        <p class="sub">Seeds 1–${recordSeeds} by record (ties broken by points for). Seed ${recordSeeds + 1} goes to the most points for among everyone else. Odds come from ${race.sims.toLocaleString()} simulations of the rest of the week using ESPN's live projections.</p>
+        <h2>${proj ? 'Playoff picture on projected final scores' : 'Playoff picture if it ended right now'}</h2>
+        <p class="sub">${proj
+          ? "Every matchup decided by ESPN's live projected totals, which update as games are played."
+          : 'Every matchup decided by the current live score.'} Seeds 1–${recordSeeds} by record (ties broken by points for). Seed ${recordSeeds + 1} goes to the most points for among everyone else. Playoff odds are the same on both tabs: ${race.sims.toLocaleString()} simulations of the rest of the week from the live scores and projections.</p>
         <table class="std">
-          <thead><tr><th>#</th><th>Team</th><th class="hide-sm">This week</th><th class="r">Playoff odds</th><th class="r hide-sm">If win / lose</th><th class="r">Status</th></tr></thead>
+          <thead><tr><th>#</th><th>Team</th><th class="hide-sm">${proj ? 'Projected final' : 'This week'}</th><th class="r">Playoff odds</th><th class="r hide-sm">If win / lose</th><th class="r">Status</th></tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
       </section>`;
 
     // ---- points race (dumbbell on a points-for axis; dot plot, so no zero baseline needed)
-    const pr = race.pointsRace;
+    const key = proj ? 'projPF' : 'pf';
+    const pr = race.pointsRace.filter((p) => !recordIds.has(p.id)).sort((a, b) => b[key] - a[key]);
     let raceHtml = '<p class="sub">No points race this week.</p>';
     if (pr.length) {
       const lo = Math.min(...pr.map((p) => p.pf)), hi = Math.max(...pr.map((p) => Math.max(p.pf, p.projPF)));
       const pad = Math.max(10, (hi - lo) * 0.06);
       const min = Math.floor((lo - pad) / 25) * 25, max = Math.ceil((hi + pad) / 25) * 25;
       const x = (v) => ((v - min) / (max - min)) * 100;
-      const leaderPF = pr[0].pf;
+      const leaderPF = pr[0][key];
       const step = [25, 50, 100, 200, 500].find((st) => (max - min) / st <= 6) || 1000;
       const ticks = [];
       for (let v = Math.ceil(min / step) * step; v <= max; v += step) ticks.push(`<span style="left:${x(v)}%">${v.toLocaleString()}</span>`);
       raceHtml = `
-        <div class="legend"><span><i class="k now"></i>Points for now</span><span><i class="k proj"></i>Projected after this week</span><span><i class="k cut"></i>Current leader</span></div>
+        <div class="legend"><span><i class="k now"></i>Points for now</span><span><i class="k proj"></i>Projected after this week</span><span><i class="k cut"></i>${proj ? 'Projected leader' : 'Current leader'}</span></div>
         ${pr.map((p, i) => {
           const t = team[p.id];
-          const gap = p.pf - leaderPF;
-          const sub = i === 0 ? 'Leads the race' : `${fPF(Math.abs(gap))} back`;
+          const gap = p[key] - leaderPF;
+          const sub = i === 0 ? (proj ? 'Projected to lead' : 'Leads the race') : `${fPF(Math.abs(gap))} back${proj ? ' on projections' : ''}`;
           const a = Math.min(p.pf, p.projPF), b = Math.max(p.pf, p.projPF);
           return `<div class="race-row ${i === 0 ? 'leader' : ''}">
             <div class="nm">${esc(t.name)}<small class="num">${sub}${p.remaining > 0 ? ` · ${f1(p.remaining)} proj. left` : ''}</small></div>
@@ -124,7 +147,7 @@
     const pointsCard = `
       <section class="card">
         <h2>Race for seed ${recordSeeds + 1}: most points for</h2>
-        <p class="sub">Everyone outside the top ${recordSeeds} on record, ranked by season points for including this week's live points. The percentage is each team's chance of getting in through the points seed.</p>
+        <p class="sub">Everyone outside the top ${recordSeeds} on record ${proj ? 'on projections' : 'right now'}, ranked by season points for including this week's ${proj ? 'projected' : 'live'} points. The percentage is each team's chance of getting in through the points seed.</p>
         ${raceHtml}
       </section>`;
 
@@ -177,6 +200,14 @@
 
   // interactions
   document.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tabs button');
+    if (tab) {
+      state.mode = tab.dataset.mode;
+      try { localStorage.setItem('shiva-mode', state.mode); } catch (err) {}
+      history.replaceState(null, '', state.mode === 'proj' ? '#projected' : '#live');
+      render();
+      return;
+    }
     const b = e.target.closest('button.more');
     if (!b) return;
     const id = +b.dataset.mid;

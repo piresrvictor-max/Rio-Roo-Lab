@@ -279,3 +279,14 @@ table.std { width: 100%; border-collapse: collapse; }
 .tabs button { position: relative; }
 .rec-badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--cut); color: #1a1300; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; white-space: nowrap; box-shadow: 0 0 0 2px var(--bg); }
 .tabs button.on .rec-badge { color: #1a1300; }
+
+/* "What does my team need?" */
+.need-pick { font: inherit; font-size: 15px; font-weight: 600; color: var(--text-primary); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 260px; max-width: 100%; }
+.need-empty { color: var(--text-secondary); font-size: 14px; margin: 12px 0 4px; }
+.need-head { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
+.need-head span { font-size: 18px; font-weight: 750; }
+.need-head b { font-size: 18px; color: var(--series-1); }
+.need-head small { color: var(--text-secondary); font-size: 13px; }
+.need-list { margin: 0; padding-left: 20px; }
+.need-list li { margin: 6px 0; font-size: 14.5px; line-height: 1.45; }
+@media (max-width: 700px) { .need-pick { width: 100%; min-width: 0; } }

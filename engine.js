@@ -220,6 +220,9 @@ export function computeRace(p) {
   const dkkCount = new Array(n).fill(0);
   const lastCount = new Array(n).fill(0), lastIfWin = new Array(n).fill(0), lastIfLoss = new Array(n).fill(0);
   const W = new Array(n), PF = new Array(n), won = new Array(n);
+  // Per-sim record for the "what do I need?" helper.
+  const G = games.length;
+  const simScore = new Float32Array(N * n), simIn = new Uint8Array(N * n), simHomeWin = new Uint8Array(N * G);
 
   for (let s = 0; s < N; s++) {
     for (let i = 0; i < n; i++) { W[i] = baseW[i]; PF[i] = basePF[i]; won[i] = null; }
@@ -231,6 +234,8 @@ export function computeRace(p) {
       const r = outcome(A, B);
       W[a] += r; W[b] += 1 - r; PF[a] += A; PF[b] += B;
       won[a] = r === 1; won[b] = r === 0;
+      simScore[s * n + a] = A; simScore[s * n + b] = B;
+      simHomeWin[s * G + games.indexOf(g)] = r === 1 ? 1 : 0;
     }
     const simTeams = teams.map((t, i) => ({ id: t.id, w: W[i], pf: PF[i] }));
     const seeded = seedTeams(simTeams, P);
@@ -247,6 +252,7 @@ export function computeRace(p) {
     }
     // Dancing Karate Kid: last place still makes the playoffs (via the points seed).
     if (inSet.has(li)) dkkCount[li]++;
+    for (const i of inSet) simIn[s * n + i] = 1;
     for (let i = 0; i < n; i++) {
       if (won[i] === true) { winCount[i]++; if (inSet.has(i)) inIfWin[i]++; }
       else if (won[i] === false) { lossCount[i]++; if (inSet.has(i)) inIfLoss[i]++; }
@@ -312,6 +318,58 @@ export function computeRace(p) {
     };
   });
 
+  // "What do I need?": up to three plain-English conditions per team still in the hunt.
+  const needs = {};
+  for (const r of table) {
+    if (r.status === 'clinched' || r.status === 'eliminated') continue;
+    const i = idx[r.id];
+    const gi = games.findIndex((g) => g.home.teamId === r.id || g.away.teamId === r.id);
+    const list = [];
+    if (gi < 0 || games[gi].final) { needs[r.id] = { pct: r.playoffPct, items: [{ kind: 'final', pct: r.playoffPct }] }; continue; }
+    const g = games[gi], isHome = g.home.teamId === r.id, opp = isHome ? g.away.teamId : g.home.teamId, side = isHome ? g.home : g.away;
+    const iWon = (sIdx) => simHomeWin[sIdx * G + gi] === (isHome ? 1 : 0);
+    // 1. Own matchup
+    list.push({ kind: 'win', opp, ifWin: r.ifWin, ifLoss: r.ifLoss, winPct: r.winPct });
+    // Bullets 2-3 are conditioned on the result that still leaves something to say:
+    // after a win normally, or after a loss when a win already locks it up (the backup plan).
+    const winLocks = (r.ifWin ?? 0) >= 0.995;
+    const needWin = !winLocks && (r.ifWin ?? 0) >= (r.ifLoss ?? 0);
+    const scenario = winLocks ? 'loss' : needWin ? 'win' : 'any';
+    const cond = [];
+    for (let k = 0; k < N; k++) {
+      const w = iWon(k);
+      if (scenario === 'any' || (scenario === 'win' && w) || (scenario === 'loss' && !w)) cond.push(k);
+    }
+    const base = cond.length ? cond.reduce((acc, k) => acc + simIn[k * n + i], 0) / cond.length : 0;
+    // 2. Points target: lowest 10-pt score band where they make it at least half the time.
+    if (cond.length > 200 && base > 0.02 && base < 0.98) {
+      const sc = cond.map((k) => [simScore[k * n + i], simIn[k * n + i]]).sort((x, y) => x[0] - y[0]);
+      const q = Math.floor(sc.length / 4);
+      const lowRate = sc.slice(0, q).reduce((acc, x) => acc + x[1], 0) / q;
+      const highRate = sc.slice(-q).reduce((acc, x) => acc + x[1], 0) / q;
+      if (highRate - lowRate > 0.2) {
+        let target = null;
+        for (let t = Math.floor(sc[0][0] / 5) * 5; t <= sc[sc.length - 1][0]; t += 5) {
+          const band = sc.filter((x) => x[0] >= t && x[0] < t + 10);
+          if (band.length >= 30 && band.reduce((acc, x) => acc + x[1], 0) / band.length >= 0.5) { target = t; break; }
+        }
+        if (target != null) list.push({ kind: 'points', target, live: side.live, proj: side.proj, scenario });
+      }
+    }
+    // 3. The other game that swings their odds the most (in the same scenario).
+    let best = null;
+    if (base < 0.995) games.forEach((og, j) => {
+      if (j === gi || og.final) return;
+      let hw = 0, hwIn = 0, aw = 0, awIn = 0;
+      for (const k of cond) { if (simHomeWin[k * G + j]) { hw++; hwIn += simIn[k * n + i]; } else { aw++; awIn += simIn[k * n + i]; } }
+      if (hw < 50 || aw < 50) return;
+      const ph = hwIn / hw, pa = awIn / aw, swing = Math.abs(ph - pa);
+      if (!best || swing > best.swing) best = { swing, rootFor: ph > pa ? og.home.teamId : og.away.teamId, against: ph > pa ? og.away.teamId : og.home.teamId, good: Math.max(ph, pa), bad: Math.min(ph, pa) };
+    });
+    if (best && best.swing >= 0.08) list.push({ kind: 'root', rootFor: best.rootFor, against: best.against, good: best.good, bad: best.bad, scenario });
+    needs[r.id] = { pct: r.playoffPct, items: list.slice(0, 3) };
+  }
+
   // Points race for the last seed: every team with its live and projected PF.
   // The page filters to teams outside the record seeds for the view it shows.
   const pointsRace = table.map((r) => {
@@ -324,6 +382,7 @@ export function computeRace(p) {
   return {
     byes, allFinal, isFinalWeek, raceLive, sims: N, table, pointsRace,
     standingsNow: now.map((t) => t.id), standingsProj: proj.map((t) => t.id),
+    needs,
     recordIdsNow: recordIds(now), recordIdsProj: recordIds(proj),
     lastNow: lastPlace(mk(nowW, nowPF)), lastProj: lastPlace(mk(projW, projPF)),
     dkk: {

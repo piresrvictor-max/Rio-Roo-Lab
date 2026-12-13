@@ -1,7 +1,8 @@
 // Shiva League live dashboard - page renderer. Polls /api/league every 30s.
 (function () {
   const REFRESH_MS = 30000;
-  const state = { data: null, err: null, open: new Set(), lastOk: null, mode: 'proj' };
+  const state = { data: null, err: null, open: new Set(), lastOk: null, mode: 'proj', myTeam: null };
+  try { const m = +localStorage.getItem('shiva-team'); if (m) state.myTeam = m; } catch (e) {}
   try { if (localStorage.getItem('shiva-mode') === 'live') state.mode = 'live'; } catch (e) {}
   if (location.hash === '#live') state.mode = 'live';
   if (location.hash === '#projected') state.mode = 'proj';
@@ -123,6 +124,45 @@
         </table>
       </section>`;
 
+
+    // ---- "What does my team need?" helper
+    const needs = race.needs || {};
+    const eligible = race.table.filter((r) => needs[r.id]).map((r) => r.id).sort((a, b) => team[a].name.localeCompare(team[b].name));
+    const nm = (id) => `<b>${esc(team[id].name)}</b>`;
+    const bulletText = (b) => {
+      if (b.kind === 'final') return `Your game is final. You're at ${pct(b.pct)} — it's up to the other games now.`;
+      if (b.kind === 'win') {
+        if (b.ifWin >= 0.995 && b.ifLoss >= 0.995) return `You're in no matter what happens against ${nm(b.opp)}. Relax.`;
+        if (b.ifWin >= 0.995) return `Beat ${nm(b.opp)} and you're in. That's it. (You have a ${pct(b.winPct)} chance to win.)`;
+        if (b.ifWin < 0.005) return `Honestly, it would take a miracle: even beating ${nm(b.opp)} leaves you under 1%.`;
+        return `Beat ${nm(b.opp)}. A win puts you at <b>${pct(b.ifWin)}</b>; a loss drops you to <b>${pct(b.ifLoss)}</b>.`;
+      }
+      const pre = b.scenario === 'loss' ? 'If you lose, ' : b.scenario === 'win' ? 'Along with the win, ' : '';
+      if (b.kind === 'points') return `${pre}${pre ? 's' : 'S'}core about <b>${b.target}+ points</b> this week to stay in the points race (you have ${f1(b.live)}, ESPN projects ${f1(b.proj)}).`;
+      if (b.kind === 'root') return `${pre}${pre ? 'r' : 'R'}oot for ${nm(b.rootFor)} to beat ${nm(b.against)} — that's <b>${pct(b.good)}</b> for you instead of ${pct(b.bad)}.`;
+      return '';
+    };
+    let needBody;
+    const mine = state.myTeam && team[state.myTeam] ? state.myTeam : null;
+    if (!mine) needBody = '<p class="need-empty">Pick a team to see its path.</p>';
+    else if (!needs[mine]) {
+      const st = row[mine].status;
+      needBody = `<p class="need-empty">${esc(team[mine].name)} ${st === 'clinched' ? 'has already clinched a playoff spot. Nothing to worry about.' : st === 'eliminated' ? 'has been eliminated. Focus on staying out of the Karate Zone.' : 'has no open path to show right now.'}</p>`;
+    } else {
+      const nd = needs[mine];
+      needBody = `<div class="need-head"><span>${esc(team[mine].name)}</span><b class="num">${pct(nd.pct)}</b><small>to make the playoffs</small></div>
+        <ul class="need-list">${nd.items.map((b) => `<li>${bulletText(b)}</li>`).join('')}</ul>`;
+    }
+    const needCard = `
+      <section class="card need-card">
+        <h2>What does my team need?</h2>
+        <p class="sub">Not understanding the functionality? Historically have issues with concepts above elementary levels? Put your team below to see what you need to happen to make playoffs.</p>
+        <select class="need-pick" aria-label="Pick your team">
+          <option value="">Pick your team…</option>
+          ${eligible.map((id) => `<option value="${id}" ${id === mine ? 'selected' : ''}>${esc(team[id].name)}</option>`).join('')}
+        </select>
+        ${needBody}
+      </section>`;
 
     // ---- Karate Zone: last place takes three karate lessons
     const kzTeam = team[lastId], kzRow = row[lastId], kzGame = gameOf(lastId);
@@ -260,7 +300,7 @@
 
     const foot = `<p class="foot"><b>House rule:</b> ESPN seeds the whole bracket by record, but in this league seed ${recordSeeds + 1} goes to the team with the most points for among everyone outside the top ${recordSeeds}. This page applies that rule live. Seeds 1–${race.byes} get first-round byes. Last place (worst record, then fewest points for) takes three karate lessons. Data comes from ESPN's fantasy API and is refreshed about every 20 seconds.</p>`;
 
-    root.innerHTML = header + standings + karateCard + pointsCard + matchupsCard + foot;
+    root.innerHTML = header + standings + needCard + karateCard + pointsCard + matchupsCard + foot;
   }
 
   // interactions
@@ -274,6 +314,12 @@
       return;
     }
 
+  });
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('.need-pick')) return;
+    state.myTeam = +e.target.value || null;
+    try { localStorage.setItem('shiva-team', state.myTeam || ''); } catch (err) {}
+    render();
   });
   const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
   document.addEventListener('mousemove', (e) => {

@@ -237,19 +237,12 @@
         if (Math.abs(r.ifWin - r.ifLoss) < 0.01) return '';
         return `<span class="tag"><b>${esc(t.name)}</b>: win ${pct(r.ifWin)} · lose ${pct(r.ifLoss)}</span>`;
       }).join('');
-      const open = state.open.has(m.id);
-      const roster = open ? `<div class="roster">${sides.map((s) => `<table>${s.players.map((p) => {
-        const g = p.game;
-        const gl = g.state === 'pre' ? `${g.opp} · ${g.detail.replace(/^\d+\/\d+ - /, '')}` : g.state === 'in' ? `${g.opp} · ${g.detail}` : g.state === 'post' ? `${g.opp} · Final ${g.score}` : 'Bye';
-        return `<tr><td class="s">${esc(p.slot)}</td><td>${esc(p.name)}${p.injury ? `<span class="inj">${esc(p.injury.slice(0, 1))}</span>` : ''}<span class="g ${g.state}">${esc(gl)}</span></td><td class="p num">${f1(p.pts)}<span class="g">${f1(p.proj)}</span></td></tr>`;
-      }).join('')}</table>`).join('')}</div>` : '';
       return `<div class="mu ${swing ? 'stakes' : ''}">
         ${lines}
         <div class="wp"><i style="flex:${Math.max(wpH, 0.001)}"></i><i style="flex:${Math.max(1 - wpH, 0.001)}"></i></div>
         <div class="wpl num"><span>${m.final ? '' : pct(wpH) + ' to win'}</span><span>${m.final ? 'Final' : `Yet to play ${m.home.yetToPlay}–${m.away.yetToPlay} · playing ${m.home.playing}–${m.away.playing}`}</span><span>${m.final ? '' : pct(1 - wpH)}</span></div>
         ${tags ? `<div class="tags">${tags}</div>` : ''}
-        <button class="more" data-mid="${m.id}">${open ? 'Hide lineups' : 'Show lineups'}</button>
-        ${roster}
+        
       </div>`;
     }).join('');
     const matchupsCard = `<section class="card"><h2>Week ${league.week} matchups</h2><p class="sub">Win chances come from the same simulation as the playoff odds. A highlighted border means the result moves someone's playoff odds.</p><div class="mgrid">${mcards}</div></section>`;
@@ -270,11 +263,7 @@
       render();
       return;
     }
-    const b = e.target.closest('button.more');
-    if (!b) return;
-    const id = +b.dataset.mid;
-    state.open.has(id) ? state.open.delete(id) : state.open.add(id);
-    render();
+
   });
   const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
   document.addEventListener('mousemove', (e) => {

@@ -114,6 +114,8 @@ export function transform({ league, scoreboard, nfl }) {
     const sides = [m.home, m.away].filter(Boolean);
     m.final = m.decided || sides.every((s) => s.players.every((p) => p.game.state === 'post' || p.game.state === 'bye'));
     for (const s of sides) s.remaining = m.final ? 0 : round2(Math.max(0, s.proj - s.live));
+    // Player rows are only needed to work out game status; keep the payload light.
+    for (const s of sides) delete s.players;
   }
 
   return {
@@ -128,7 +130,6 @@ export function transform({ league, scoreboard, nfl }) {
     },
     teams,
     matchups,
-    nflGames: Object.values(games).length ? summarizeNfl(nfl) : [],
   };
 }
 

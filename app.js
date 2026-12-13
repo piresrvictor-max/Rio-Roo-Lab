@@ -150,6 +150,8 @@
             <h2>🥋 Karate Zone</h2>
           </div>
         </div>
+        <div class="kz-top">
+          <div class="kz-left">
         <div class="kz-now">
           <div class="kz-label">${proj ? 'Projected to finish last' : 'In the Karate Zone right now'}</div>
           <div class="kz-team">${kzTeam.logo ? `<img src="${esc(kzTeam.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(kzTeam.name)}</div>
@@ -170,6 +172,12 @@
             <div class="dkk-pct num">${pct(k.pct)}</div>
           </div>`;
         })()}
+          </div>
+          <figure class="kz-photo">
+            <img src="/karate.jpg" alt="Three league members in karate gis and black belts, fists raised, in a dojo" loading="lazy">
+            <figcaption>The contenders, battling to stay out of the Karate Zone</figcaption>
+          </figure>
+        </div>
         <div class="kz-list">
           <div class="kz-cols"><span>Chance of ending in the Karate Zone</span><span>If win / lose</span></div>
           ${riskRows}

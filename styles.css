@@ -219,3 +219,16 @@ table.std { width: 100%; border-collapse: collapse; }
 @media (max-width: 700px) { .std td, .std th { padding-left: 5px; padding-right: 5px; } .std td.rec small { display: none; } }
 
 .karate-card h2 { margin-bottom: 12px; }
+
+/* Karate Zone photo */
+.kz-top { display: grid; grid-template-columns: 1fr 270px; gap: 14px; align-items: stretch; margin-bottom: 4px; }
+.kz-left { display: flex; flex-direction: column; }
+.kz-left .kz-now { flex: 1; }
+.kz-photo { margin: 0 0 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--kz-line); background: var(--surface-1); display: flex; flex-direction: column; }
+.kz-photo img { display: block; width: 100%; flex: 1; min-height: 0; height: 100%; max-height: 300px; object-fit: cover; object-position: 50% 22%; }
+.kz-photo figcaption { font-size: 11.5px; color: var(--kz-ink); font-weight: 600; padding: 7px 10px; text-align: center; }
+@media (max-width: 760px) {
+  .kz-top { grid-template-columns: 1fr; }
+  .kz-photo { order: -1; }
+  .kz-photo img { max-height: 230px; object-position: 50% 20%; }
+}

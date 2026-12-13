@@ -1,0 +1,6 @@
+{
+  "name": "shiva-league-dashboard",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" }
+}

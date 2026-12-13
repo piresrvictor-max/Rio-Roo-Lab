@@ -79,8 +79,8 @@
     const outIds = order.slice(league.playoffTeams).sort((a, b) => (a === lastId) - (b === lastId) || row[b].playoffPct - row[a].playoffPct || V(row[b]).pf - V(row[a]).pf);
     [...inIds, ...outIds].forEach((id, i) => {
       const r = row[id], t = team[id], g = gameOf(id), v = V(r);
-      if (i === recordSeeds) rows.push(`<tr class="cut"><td colspan="7"><div class="cutline">Seed ${recordSeeds + 1} · most points for among everyone below</div></td></tr>`);
-      if (i === league.playoffTeams) rows.push(`<tr class="cut"><td colspan="7"><div class="cutline out">Out of the playoffs</div></td></tr>`);
+      if (i === recordSeeds) rows.push(`<tr class="cut"><td colspan="8"><div class="cutline">Seed ${recordSeeds + 1} · most points for among everyone below</div></td></tr>`);
+      if (i === league.playoffTeams) rows.push(`<tr class="cut"><td colspan="8"><div class="cutline out">Out of the playoffs</div></td></tr>`);
       let wk = '<span class="wk">–</span>';
       if (g && g.home && g.away) {
         const me = g.home.teamId === id ? g.home : g.away, op = g.home.teamId === id ? g.away : g.home;
@@ -89,12 +89,21 @@
         wk = `<span class="wk num"><b class="${cls}">${f1(a)}</b>–${f1(b)}${proj && !g.final ? ' <span class="opp">proj</span>' : ''} <span class="opp">vs ${esc(team[op.teamId].name)}${g.final ? ' · Final' : ''}</span></span>`;
       }
       const isOut = v.seed == null;
+      let rw = t.wins, rl = t.losses, rt = t.ties, changed = false;
+      if (g && g.home && g.away && !g.decided) {
+        const me = g.home.teamId === id ? g.home : g.away, op = g.home.teamId === id ? g.away : g.home;
+        const a = proj ? me.proj : me.live, b = proj ? op.proj : op.live;
+        if (a > b) { rw++; changed = true; } else if (a < b) { rl++; changed = true; } else if (proj) { rt++; changed = true; }
+      }
+      const recNow = `${rw}-${rl}${rt ? '-' + rt : ''}`;
       const ifs = r.ifWin != null && r.status !== 'clinched' && r.status !== 'eliminated'
         ? `<span class="ifs">W <b>${pct(r.ifWin)}</b> · L <b>${pct(r.ifLoss)}</b></span>` : '<span class="ifs">–</span>';
       const kz = id === lastId;
       rows.push(`<tr class="${v.via === 'points' ? 'pts' : ''} ${isOut ? 'outrow' : ''} ${kz ? 'karate' : ''}">
         <td class="seed num">${v.seed ?? ''}</td>
-        <td class="team">${esc(t.name)}<small class="num">${r.record} · ${fPF(v.pf)} PF${proj ? ' proj.' : ''}${v.via === 'points' ? ' · points seed' : ''}</small>${kz ? '<span class="kz-tag">🥋 Karate Zone</span>' : ''}</td>
+        <td class="team">${esc(t.name)}${v.via === 'points' ? '<small>Points seed</small>' : ''}${kz ? '<span class="kz-tag">🥋 Karate Zone</span>' : ''}</td>
+        <td class="r num rec">${recNow}${changed ? `<small>was ${r.record}</small>` : ''}</td>
+        <td class="r num pf">${fPF(v.pf)}</td>
         <td class="hide-sm">${wk}</td>
         <td class="r"><div class="pct num"><div class="bar"><i style="width:${(r.playoffPct * 100).toFixed(1)}%"></i></div><b>${pct(r.playoffPct)}</b></div></td>
         <td class="r hide-sm">${ifs}</td>
@@ -108,7 +117,7 @@
           ? "Every matchup decided by ESPN's live projected totals, which update as games are played."
           : 'Every matchup decided by the current live score.'} Seeds 1–${recordSeeds} by record (ties broken by points for). Seed ${recordSeeds + 1} goes to the most points for among everyone else. Playoff odds are the same on both tabs: ${race.sims.toLocaleString()} simulations of the rest of the week from the live scores and projections.</p>
         <table class="std">
-          <thead><tr><th>#</th><th>Team</th><th class="hide-sm">${proj ? 'Projected final' : 'This week'}</th><th class="r">Playoff odds</th><th class="r hide-sm">If win / lose</th><th class="r">Status</th></tr></thead>
+          <thead><tr><th>#</th><th>Team</th><th class="r">Record</th><th class="r">${proj ? 'PF (proj.)' : 'PF'}</th><th class="hide-sm">${proj ? 'Projected final' : 'This week'}</th><th class="r">Playoff odds</th><th class="r hide-sm">If win / lose</th><th class="r">Status</th></tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
       </section>`;
@@ -246,13 +255,10 @@
     }).join('');
     const matchupsCard = `<section class="card"><h2>Week ${league.week} matchups</h2><p class="sub">Win chances come from the same simulation as the playoff odds. A highlighted border means the result moves someone's playoff odds.</p><div class="mgrid">${mcards}</div></section>`;
 
-    const nfl = (d.nflGames || []).slice().sort((a, b) => a.start.localeCompare(b.start)).map((g) =>
-      `<div class="${g.state}"><span class="num">${esc(g.away)} @ ${esc(g.home)}</span><small>${esc(g.detail)}</small></div>`).join('');
-    const nflCard = nfl ? `<section class="card"><h2>NFL games</h2><p class="sub">Every player's game status comes from ESPN's NFL scoreboard.</p><div class="nfl">${nfl}</div></section>` : '';
 
     const foot = `<p class="foot"><b>House rule:</b> ESPN seeds the whole bracket by record, but in this league seed ${recordSeeds + 1} goes to the team with the most points for among everyone outside the top ${recordSeeds}. This page applies that rule live. Seeds 1–${race.byes} get first-round byes. Last place (worst record, then fewest points for) takes three karate lessons. Data comes from ESPN's fantasy API and is refreshed about every 20 seconds.</p>`;
 
-    root.innerHTML = header + standings + karateCard + pointsCard + matchupsCard + nflCard + foot;
+    root.innerHTML = header + standings + karateCard + pointsCard + matchupsCard + foot;
   }
 
   // interactions

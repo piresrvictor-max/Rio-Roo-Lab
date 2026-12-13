@@ -211,3 +211,9 @@ table.std { width: 100%; border-collapse: collapse; }
 .dkk.live .dkk-status { color: var(--text-primary); font-weight: 600; }
 .dkk-pct { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--cut); }
 @media (max-width: 700px) { .dkk { grid-template-columns: auto 1fr; } .dkk-pct { display: none; } }
+
+/* record + PF columns */
+.std td.rec, .std td.pf { font-weight: 650; white-space: nowrap; }
+.std td.rec small { display: block; font-weight: 500; font-size: 11px; color: var(--text-tertiary); }
+.std .team small { color: var(--cut); font-weight: 600; }
+@media (max-width: 700px) { .std td, .std th { padding-left: 5px; padding-right: 5px; } .std td.rec small { display: none; } }

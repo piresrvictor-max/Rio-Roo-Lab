@@ -147,8 +147,7 @@
       <section class="card karate-card">
         <div class="kz-head">
           <div>
-            <h2>🥋 The Karate Zone</h2>
-            <p class="sub">Last place takes three karate lessons. Worst record, and ties go to whoever has fewer points for.</p>
+            <h2>🥋 Karate Zone</h2>
           </div>
         </div>
         <div class="kz-now">

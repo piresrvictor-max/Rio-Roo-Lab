@@ -217,3 +217,5 @@ table.std { width: 100%; border-collapse: collapse; }
 .std td.rec small { display: block; font-weight: 500; font-size: 11px; color: var(--text-tertiary); }
 .std .team small { color: var(--cut); font-weight: 600; }
 @media (max-width: 700px) { .std td, .std th { padding-left: 5px; padding-right: 5px; } .std td.rec small { display: none; } }
+
+.karate-card h2 { margin-bottom: 12px; }

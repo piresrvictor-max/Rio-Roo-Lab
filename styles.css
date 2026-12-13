@@ -232,3 +232,8 @@ table.std { width: 100%; border-collapse: collapse; }
   .kz-photo { order: -1; }
   .kz-photo img { max-height: 230px; object-position: 50% 20%; }
 }
+
+.kz-left .kz-now { display: flex; flex-direction: column; justify-content: center; }
+.kz-left .kz-team { font-size: 32px; }
+.kz-odds { margin-top: 12px; font-size: 13.5px; color: var(--text-secondary); }
+.kz-odds b { color: var(--kz-ink); font-size: 20px; margin-right: 4px; }

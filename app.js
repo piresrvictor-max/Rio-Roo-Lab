@@ -156,6 +156,7 @@
           <div class="kz-label">${proj ? 'Projected to finish last' : 'In the Karate Zone right now'}</div>
           <div class="kz-team">${kzTeam.logo ? `<img src="${esc(kzTeam.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(kzTeam.name)}</div>
           <div class="kz-meta">${kzRow.record} · ${fPF(V(kzRow).pf)} PF${proj ? ' proj.' : ''}${kzScore ? ' · ' + kzScore : ''}</div>
+          <div class="kz-odds"><b class="num">${pct(kzRow.lastPct)}</b> chance they're still here when the week ends</div>
         </div>
         ${(() => {
           const k = race.dkk, happening = proj ? k.proj : k.now, top = k.byTeam[0];

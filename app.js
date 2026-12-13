@@ -147,6 +147,21 @@
           <div class="kz-team">${kzTeam.logo ? `<img src="${esc(kzTeam.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(kzTeam.name)}</div>
           <div class="kz-meta">${kzRow.record} · ${fPF(V(kzRow).pf)} PF${proj ? ' proj.' : ''}${kzScore ? ' · ' + kzScore : ''}</div>
         </div>
+        ${(() => {
+          const k = race.dkk, happening = proj ? k.proj : k.now, top = k.byTeam[0];
+          const who = top ? `Most likely kid: <b>${esc(team[top.id].name)}</b> (${pct(top.pct)})` : 'No team has a realistic path to doing both.';
+          return `<div class="dkk ${happening ? 'live' : ''}">
+            <div class="dkk-icon" aria-hidden="true">🥋💃</div>
+            <div class="dkk-body">
+              <div class="dkk-title">Dancing Karate Kid watch</div>
+              <div class="dkk-text">Chance that last place still sneaks into the playoffs on points: <b class="num">${pct(k.pct)}</b>. ${who}.</div>
+              <div class="dkk-status">${happening
+                ? `It's happening ${proj ? 'on projections' : 'right now'}: ${esc(kzTeam.name)} is in last place <i>and</i> in the playoffs.`
+                : `${proj ? 'On projections' : 'Right now'}: not happening.`}</div>
+            </div>
+            <div class="dkk-pct num">${pct(k.pct)}</div>
+          </div>`;
+        })()}
         <div class="kz-list">
           <div class="kz-cols"><span>Chance of ending in the Karate Zone</span><span>If win / lose</span></div>
           ${riskRows}

@@ -216,6 +216,7 @@ export function computeRace(p) {
   const seedCount = teams.map(() => new Array(P + 1).fill(0));
   const winCount = new Array(n).fill(0);
   const inIfWin = new Array(n).fill(0), inIfLoss = new Array(n).fill(0), lossCount = new Array(n).fill(0);
+  const dkkCount = new Array(n).fill(0);
   const lastCount = new Array(n).fill(0), lastIfWin = new Array(n).fill(0), lastIfLoss = new Array(n).fill(0);
   const W = new Array(n), PF = new Array(n), won = new Array(n);
 
@@ -243,6 +244,8 @@ export function computeRace(p) {
       if (t.seed <= byes) byeCount[i]++;
       if (t.via === 'points') ptsSpotCount[i]++;
     }
+    // Dancing Karate Kid: last place still makes the playoffs (via the points seed).
+    if (inSet.has(li)) dkkCount[li]++;
     for (let i = 0; i < n; i++) {
       if (won[i] === true) { winCount[i]++; if (inSet.has(i)) inIfWin[i]++; }
       else if (won[i] === false) { lossCount[i]++; if (inSet.has(i)) inIfLoss[i]++; }
@@ -322,6 +325,12 @@ export function computeRace(p) {
     standingsNow: now.map((t) => t.id), standingsProj: proj.map((t) => t.id),
     recordIdsNow: recordIds(now), recordIdsProj: recordIds(proj),
     lastNow: lastPlace(mk(nowW, nowPF)), lastProj: lastPlace(mk(projW, projPF)),
+    dkk: {
+      pct: dkkCount.reduce((a, c) => a + c, 0) / N,
+      byTeam: teams.map((t, i) => ({ id: t.id, pct: dkkCount[i] / N })).filter((x) => x.pct > 0).sort((a, b) => b.pct - a.pct),
+      now: now.some((t) => t.id === lastPlace(mk(nowW, nowPF)) && t.seed != null),
+      proj: proj.some((t) => t.id === lastPlace(mk(projW, projPF)) && t.seed != null),
+    },
   };
 }
 

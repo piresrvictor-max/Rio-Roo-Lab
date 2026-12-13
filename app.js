@@ -1,9 +1,10 @@
 // Shiva League live dashboard - page renderer. Polls /api/league every 30s.
 (function () {
   const REFRESH_MS = 30000;
-  const state = { data: null, err: null, open: new Set(), lastOk: null, mode: 'live' };
-  try { if (location.hash === '#projected' || localStorage.getItem('shiva-mode') === 'proj') state.mode = 'proj'; } catch (e) {}
+  const state = { data: null, err: null, open: new Set(), lastOk: null, mode: 'proj' };
+  try { if (localStorage.getItem('shiva-mode') === 'live') state.mode = 'live'; } catch (e) {}
   if (location.hash === '#live') state.mode = 'live';
+  if (location.hash === '#projected') state.mode = 'proj';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const f1 = (x) => (x == null ? '–' : Number(x).toFixed(1));
@@ -69,8 +70,8 @@
       </div>
       ${state.err ? `<div class="banner">${esc(state.err)}</div>` : ''}
       <div class="tabs" role="tablist">
+        <button role="tab" data-mode="proj" aria-selected="${proj}" class="${proj ? 'on' : ''}"><span class="rec-badge">Recommended</span>Projected finals<small>If every team hits ESPN's live projection</small></button>
         <button role="tab" data-mode="live" aria-selected="${!proj}" class="${!proj ? 'on' : ''}">Live scores<small>If every game ended right now</small></button>
-        <button role="tab" data-mode="proj" aria-selected="${proj}" class="${proj ? 'on' : ''}">Projected finals<small>If every team hits ESPN's live projection</small></button>
       </div>`;
 
     // ---- standings

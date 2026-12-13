@@ -273,3 +273,9 @@ table.std { width: 100%; border-collapse: collapse; }
   .kz-cols span:last-child { display: none; }
   .kz-team, .kz-left .kz-team { font-size: 26px; }
 }
+
+/* "Recommended" badge sitting over the Projected tab */
+.tabs { margin-top: 10px; overflow: visible; }
+.tabs button { position: relative; }
+.rec-badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--cut); color: #1a1300; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; white-space: nowrap; box-shadow: 0 0 0 2px var(--bg); }
+.tabs button.on .rec-badge { color: #1a1300; }

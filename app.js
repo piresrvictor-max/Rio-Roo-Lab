@@ -55,6 +55,7 @@
     const order = proj ? race.standingsProj : race.standingsNow;
     const recordIds = new Set(proj ? race.recordIdsProj : race.recordIdsNow);
     const recordSeeds = recordIds.size;
+    const lastId = proj ? race.lastProj : race.lastNow;
 
     const updated = new Date(d.generatedAt);
     const header = `
@@ -90,9 +91,10 @@
       const isOut = v.seed == null;
       const ifs = r.ifWin != null && r.status !== 'clinched' && r.status !== 'eliminated'
         ? `<span class="ifs">W <b>${pct(r.ifWin)}</b> · L <b>${pct(r.ifLoss)}</b></span>` : '<span class="ifs">–</span>';
-      rows.push(`<tr class="${v.via === 'points' ? 'pts' : ''} ${isOut ? 'outrow' : ''}">
+      const kz = id === lastId;
+      rows.push(`<tr class="${v.via === 'points' ? 'pts' : ''} ${isOut ? 'outrow' : ''} ${kz ? 'karate' : ''}">
         <td class="seed num">${v.seed ?? ''}</td>
-        <td class="team">${esc(t.name)}<small class="num">${r.record} · ${fPF(v.pf)} PF${proj ? ' proj.' : ''}${v.via === 'points' ? ' · points seed' : ''}</small></td>
+        <td class="team">${esc(t.name)}<small class="num">${r.record} · ${fPF(v.pf)} PF${proj ? ' proj.' : ''}${v.via === 'points' ? ' · points seed' : ''}</small>${kz ? '<span class="kz-tag">🥋 Karate Zone</span>' : ''}</td>
         <td class="hide-sm">${wk}</td>
         <td class="r"><div class="pct num"><div class="bar"><i style="width:${(r.playoffPct * 100).toFixed(1)}%"></i></div><b>${pct(r.playoffPct)}</b></div></td>
         <td class="r hide-sm">${ifs}</td>
@@ -109,6 +111,46 @@
           <thead><tr><th>#</th><th>Team</th><th class="hide-sm">${proj ? 'Projected final' : 'This week'}</th><th class="r">Playoff odds</th><th class="r hide-sm">If win / lose</th><th class="r">Status</th></tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
+      </section>`;
+
+
+    // ---- Karate Zone: last place takes three karate lessons
+    const kzTeam = team[lastId], kzRow = row[lastId], kzGame = gameOf(lastId);
+    let kzScore = '';
+    if (kzGame && kzGame.home && kzGame.away) {
+      const me = kzGame.home.teamId === lastId ? kzGame.home : kzGame.away, op = kzGame.home.teamId === lastId ? kzGame.away : kzGame.home;
+      const a = proj ? me.proj : me.live, b = proj ? op.proj : op.live;
+      kzScore = `<span class="num">${f1(a)}–${f1(b)}${proj && !kzGame.final ? ' projected' : kzGame.final ? ' final' : ' live'} vs ${esc(team[op.teamId].name)}</span>`;
+    }
+    const atRisk = race.table.filter((r) => r.lastPct >= 0.005 || r.id === lastId).sort((a, b) => b.lastPct - a.lastPct);
+    const riskRows = atRisk.map((r) => {
+      const t = team[r.id];
+      const cond = r.lastIfWin != null && r.lastIfLoss != null && Math.abs(r.lastIfWin - r.lastIfLoss) >= 0.01
+        ? `<span class="ifs">W <b>${pct(r.lastIfWin)}</b> · L <b>${pct(r.lastIfLoss)}</b></span>` : '<span class="ifs"></span>';
+      return `<div class="kz-row ${r.id === lastId ? 'on' : ''}">
+        <div class="nm">${esc(t.name)}<small class="num">${r.record} · ${fPF(V(r).pf)} PF${proj ? ' proj.' : ''}</small></div>
+        <div class="kz-bar"><i style="width:${(r.lastPct * 100).toFixed(1)}%"></i></div>
+        <b class="num">${pct(r.lastPct)}</b>
+        ${cond}
+      </div>`;
+    }).join('');
+    const karateCard = `
+      <section class="card karate-card">
+        <div class="kz-head">
+          <div>
+            <h2>🥋 The Karate Zone</h2>
+            <p class="sub">Last place takes three karate lessons. Worst record, and ties go to whoever has fewer points for.</p>
+          </div>
+        </div>
+        <div class="kz-now">
+          <div class="kz-label">${proj ? 'Projected to finish last' : 'In the Karate Zone right now'}</div>
+          <div class="kz-team">${kzTeam.logo ? `<img src="${esc(kzTeam.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(kzTeam.name)}</div>
+          <div class="kz-meta">${kzRow.record} · ${fPF(V(kzRow).pf)} PF${proj ? ' proj.' : ''}${kzScore ? ' · ' + kzScore : ''}</div>
+        </div>
+        <div class="kz-list">
+          <div class="kz-cols"><span>Chance of ending in the Karate Zone</span><span>If win / lose</span></div>
+          ${riskRows}
+        </div>
       </section>`;
 
     // ---- points race (dumbbell on a points-for axis; dot plot, so no zero baseline needed)
@@ -193,9 +235,9 @@
       `<div class="${g.state}"><span class="num">${esc(g.away)} @ ${esc(g.home)}</span><small>${esc(g.detail)}</small></div>`).join('');
     const nflCard = nfl ? `<section class="card"><h2>NFL games</h2><p class="sub">Every player's game status comes from ESPN's NFL scoreboard.</p><div class="nfl">${nfl}</div></section>` : '';
 
-    const foot = `<p class="foot"><b>House rule:</b> ESPN seeds the whole bracket by record, but in this league seed ${recordSeeds + 1} goes to the team with the most points for among everyone outside the top ${recordSeeds}. This page applies that rule live. Seeds 1–${race.byes} get first-round byes. Data comes from ESPN's fantasy API and is refreshed about every 20 seconds.</p>`;
+    const foot = `<p class="foot"><b>House rule:</b> ESPN seeds the whole bracket by record, but in this league seed ${recordSeeds + 1} goes to the team with the most points for among everyone outside the top ${recordSeeds}. This page applies that rule live. Seeds 1–${race.byes} get first-round byes. Last place (worst record, then fewest points for) takes three karate lessons. Data comes from ESPN's fantasy API and is refreshed about every 20 seconds.</p>`;
 
-    root.innerHTML = header + standings + pointsCard + matchupsCard + nflCard + foot;
+    root.innerHTML = header + standings + karateCard + pointsCard + matchupsCard + nflCard + foot;
   }
 
   // interactions

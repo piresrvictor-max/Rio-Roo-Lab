@@ -155,6 +155,11 @@ export function seedTeams(teams, playoffTeams) {
   return [...top, ...pts, ...out];
 }
 
+// Last place (the Karate Zone): worst record, ties go to fewer points for.
+export function lastPlace(teams) {
+  return [...teams].sort((a, b) => a.w - b.w || a.pf - b.pf || b.id - a.id)[0].id;
+}
+
 // ---------- race ----------
 
 function mulberry32(a) {
@@ -211,6 +216,7 @@ export function computeRace(p) {
   const seedCount = teams.map(() => new Array(P + 1).fill(0));
   const winCount = new Array(n).fill(0);
   const inIfWin = new Array(n).fill(0), inIfLoss = new Array(n).fill(0), lossCount = new Array(n).fill(0);
+  const lastCount = new Array(n).fill(0), lastIfWin = new Array(n).fill(0), lastIfLoss = new Array(n).fill(0);
   const W = new Array(n), PF = new Array(n), won = new Array(n);
 
   for (let s = 0; s < N; s++) {
@@ -224,7 +230,11 @@ export function computeRace(p) {
       W[a] += r; W[b] += 1 - r; PF[a] += A; PF[b] += B;
       won[a] = r === 1; won[b] = r === 0;
     }
-    const seeded = seedTeams(teams.map((t, i) => ({ id: t.id, w: W[i], pf: PF[i] })), P);
+    const simTeams = teams.map((t, i) => ({ id: t.id, w: W[i], pf: PF[i] }));
+    const seeded = seedTeams(simTeams, P);
+    const li = idx[lastPlace(simTeams)];
+    lastCount[li]++;
+    if (won[li] === true) lastIfWin[li]++; else if (won[li] === false) lastIfLoss[li]++;
     const inSet = new Set();
     for (const t of seeded) {
       if (t.seed == null) continue;
@@ -289,6 +299,9 @@ export function computeRace(p) {
       ifWin: winCount[i] ? inIfWin[i] / winCount[i] : null,
       ifLoss: lossCount[i] ? inIfLoss[i] / lossCount[i] : null,
       seedPct: seedCount[i].slice(1).map((c) => c / N),
+      lastPct: lastCount[i] / N,
+      lastIfWin: winCount[i] ? lastIfWin[i] / winCount[i] : null,
+      lastIfLoss: lossCount[i] ? lastIfLoss[i] / lossCount[i] : null,
       clinchedBye: lock.clinchedBye,
       outOfRecord: lock.outOfRecord,
       status,
@@ -308,6 +321,7 @@ export function computeRace(p) {
     byes, allFinal, isFinalWeek, raceLive, sims: N, table, pointsRace,
     standingsNow: now.map((t) => t.id), standingsProj: proj.map((t) => t.id),
     recordIdsNow: recordIds(now), recordIdsProj: recordIds(proj),
+    lastNow: lastPlace(mk(nowW, nowPF)), lastProj: lastPlace(mk(projW, projPF)),
   };
 }
 

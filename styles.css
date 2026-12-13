@@ -175,3 +175,28 @@ table.std { width: 100%; border-collapse: collapse; }
 .tabs button.on { background: var(--series-1); color: #fff; }
 .tabs button.on small { color: rgba(255,255,255,.82); }
 .tabs button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+/* Karate Zone: light red, a place you don't want to be */
+:root { --kz-bg: #fdecec; --kz-line: #f3b9b9; --kz-ink: #a61e1f; --kz-bar: #dc3c3d; --kz-row: #fff6f6; }
+@media (prefers-color-scheme: dark) { :root { --kz-bg: #2a1718; --kz-line: #5a2a2b; --kz-ink: #f49a9a; --kz-bar: #e2595a; --kz-row: #221416; } }
+.std tr.karate td { background: var(--kz-bg); }
+.std tr.karate .team { color: var(--kz-ink); }
+.kz-tag { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 700; color: var(--kz-ink); background: color-mix(in srgb, var(--kz-bar) 14%, transparent); border-radius: 999px; padding: 2px 8px; }
+.karate-card { background: var(--kz-bg); border-color: var(--kz-line); }
+.karate-card h2 { color: var(--kz-ink); font-size: 18px; }
+.karate-card .sub { color: var(--text-secondary); }
+.kz-now { background: var(--surface-1); border: 1px solid var(--kz-line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.kz-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--kz-ink); }
+.kz-team { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 750; letter-spacing: -.02em; margin: 4px 0 2px; }
+.kz-team img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.kz-meta { color: var(--text-secondary); font-size: 13px; }
+.kz-cols { display: flex; justify-content: space-between; color: var(--text-tertiary); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 0 2px 6px; }
+.kz-row { display: grid; grid-template-columns: 190px 1fr 50px 130px; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; }
+.kz-row.on { background: var(--kz-row); box-shadow: inset 0 0 0 1px var(--kz-line); }
+.kz-row .nm { font-weight: 650; font-size: 14px; line-height: 1.2; }
+.kz-row .nm small { display: block; color: var(--text-tertiary); font-weight: 500; font-size: 11.5px; }
+.kz-row > b { text-align: right; font-size: 15px; }
+.kz-row .ifs { text-align: right; }
+.kz-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--kz-bar) 14%, transparent); overflow: hidden; }
+.kz-bar i { display: block; height: 100%; background: var(--kz-bar); border-radius: 4px; }
+@media (max-width: 700px) { .kz-row { grid-template-columns: 110px 1fr 44px; } .kz-row .ifs { grid-column: 1 / -1; text-align: left; } }
